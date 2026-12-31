@@ -20,6 +20,8 @@ Node 20 이상이면 되고 설치할 패키지는 없습니다. 같은 와이�
 2. 프로젝트의 Storage에서 Upstash Redis를 만들어 연결합니다. `KV_REST_API_URL`과 `KV_REST_API_TOKEN`이 자동으로 들어갑니다. (`UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`도 됩니다.)
 3. 다시 배포합니다. `/api/health`가 `{"online":true}`이면 끝입니다.
 
+그 뒤로는 `main`에 올릴 때마다 자동으로 배포됩니다.
+
 Redis가 없거나 정적 호스팅(GitHub Pages 등)이면 나머지 사람이 자동으로 내는 체험용으로 열립니다.
 
 주소를 아는 사람은 누구나 자리가 남은 방을 보고 들어올 수 있습니다. 방은 마지막 행동 뒤 6시간이 지나면 지워집니다.
