@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>아발론 도우미</title>
+<meta name="claude:search" content="A Korean helper for playing the board game Avalon (The Resistance: Avalon) in person with 5 to 10 people, each on their own phone. The start screen offers three tools: draw a secret role card, cast an approve or reject vote, and submit quest success or fail cards. Players join from a list of open rooms. Shown as a round table on a deep teal ground. Also called a social deduction or liar game companion app.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=Song+Myung&display=swap">
+<style>
+:root{--ease:cubic-bezier(.22,1,.36,1);--bg:#0b3a42;--deep:#072a31;--ink:#f6f3ea;--dim:#b4cfd0;--stone:#ece5d3;--stone2:#d9cfb6;--dark:#13272b;--good:#8fd6ee;--goodd:#17667f;--evil:#e2452f;--line:#2b616a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color-scheme:dark;background:var(--bg);color:var(--ink);font:16px/1.5 'IBM Plex Sans KR',system-ui,sans-serif;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2{font-family:'Song Myung',serif;font-weight:400;line-height:1.2;margin:0;text-wrap:balance}
+h1{font-size:34px}h2{font-size:28px}h3{font-size:16px;margin:0}
+p{margin:0}.dim{color:var(--dim)}
+/* 한 화면: 원탁이 남는 공간을 쓰고 조작부는 아래에 붙는다. 넘침 스크롤은 글자를 크게 키운 폰을 위한 안전장치 */
+main{height:100%;max-width:1000px;margin:auto;padding:14px 16px 18px;display:flex;flex-direction:column;gap:14px;overflow:hidden auto}
+.ring{flex:1 1 0;min-height:130px;container-type:size;display:grid;place-items:center}
+.stack{display:flex;flex-direction:column;gap:12px}
+main.solo{max-width:480px}main.solo>.stack{flex:1}.solo>.stack>.main:last-child,.solo>.stack>.bottom{margin-top:auto}.solo .role,.solo .deal,.solo .pick{margin-block:auto}
+.warn{text-align:center;font-weight:600}
+@media(min-width:700px),(orientation:landscape){main.two{flex-flow:row wrap;align-items:center;column-gap:32px}main.two>.ring{height:100%;min-height:0}main.two>.stack{flex:1 1 0}main.two>.warn{flex:0 0 100%}main.two:has(>.warn)>.ring{height:88%}}
+button{font:inherit;font-weight:600;line-height:1.3;color:inherit;border:0;background:none;min-height:44px;padding:8px 16px;border-radius:14px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .25s var(--ease),background-color .25s,color .25s,border-color .25s,opacity .25s}
+button:active:not(:disabled){transform:scale(.96)}
+button:disabled{cursor:default;opacity:.45}
+:focus-visible{outline:3px solid var(--good);outline-offset:2px}
+.main{background:var(--stone);color:var(--dark);width:100%;min-height:56px;font-size:18px}
+.sub{background:var(--deep);width:100%}
+.quiet{color:var(--dim);padding-inline:8px}
+.links{display:flex;justify-content:center;gap:4px 14px;flex-wrap:wrap}
+.counts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.counts.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+.counts button{padding:0;font-size:19px;background:var(--deep)}
+.counts [aria-pressed=true]{background:var(--stone);color:var(--dark)}
+.opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.opts button{background:var(--deep);padding:8px 2px;border:2px solid transparent}
+.opts [aria-pressed=true]{border-color:var(--c);color:var(--c)}
+.opts small{display:block;font-weight:400;font-size:13px;color:var(--dim)}
+.good{--c:var(--good)}.evil{--c:#ff8c78}
+.rooms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rooms button{background:var(--goodd);padding:8px 4px;font-size:18px}.rooms small{display:block;font-weight:400;font-size:14px}
+.tools{display:grid;gap:10px}
+.tools .main{min-height:76px;padding:8px 20px;border-radius:18px;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;font-size:15px}.tools b{font:400 25px/1.2 'Song Myung',serif}.tools .live{background:var(--good)}
+/* 원탁 */
+.table{--s:min(100cqw,100cqh,460px);position:relative;width:var(--s);height:var(--s)}
+.top{position:absolute;inset:13%;border-radius:50%;background:radial-gradient(circle,var(--stone) 0 63%,transparent 63.4%),repeating-conic-gradient(var(--goodd) 0 18deg,var(--stone2) 0 36deg);box-shadow:0 0 0 calc(var(--s)*.016) #6b4a2f;color:var(--dark);display:grid;place-content:center;justify-items:center;text-align:center}
+.top b{font:400 max(16px,calc(var(--s)*.066))/1.2 'Song Myung',serif}.top span{font-size:max(13px,calc(var(--s)*.04))}
+.top b.code{font-size:calc(var(--s)*.12);letter-spacing:.04em}
+.seat{position:absolute;width:calc(var(--s)*.145);height:calc(var(--s)*.145);transform:translate(-50%,-50%);padding:0;min-height:0;border-radius:50%}
+button.seat:active:not(:disabled){transform:translate(-50%,-50%) scale(.88)}
+.seat .t{width:100%;height:100%;border-radius:50%;background:var(--deep);border:max(2px,calc(var(--s)*.008)) solid var(--line);display:grid;place-items:center;font:400 max(14px,calc(var(--s)*.06))/1 'Song Myung',serif;position:relative;transition:background-color .3s,color .3s,border-color .3s,scale .4s var(--ease)}
+.seat .n{position:absolute;left:-12%;top:-10%;font-size:13px;line-height:1.3;background:var(--good);color:#08282f;font-weight:700;border-radius:6px;padding:0 5px}
+.seat.in .t{background:var(--stone);color:var(--dark);border-color:var(--good);scale:1.12}
+.seat.ok .t{border-color:var(--stone)}.seat.ok:not(.in) .t{background:var(--goodd)}.seat.ok.in .t{box-shadow:0 0 0 4px var(--goodd)}
+.seat .m{position:absolute;right:-22%;bottom:-12%;font:700 13px/19px 'IBM Plex Sans KR',sans-serif;padding:0 5px;border-radius:6px}
+.y{background:#fff;color:var(--dark)}.x{background:#111;color:#fff}
+.fresh .m{animation:pop .5s var(--ease) both;animation-delay:calc(.2s + var(--i)*50ms)}
+/* 카드 */
+.deal{--w:min(200px,34vh);position:relative;height:calc(var(--w)*1.55);margin-inline:-16px}
+.back{aspect-ratio:5/7;padding:0;border-radius:12px;border:4px solid var(--stone);background:repeating-conic-gradient(from 0deg at 50% 50%,var(--goodd) 0 18deg,var(--deep) 0 36deg)}
+.deal .back{position:absolute;width:var(--w);left:50%;top:5%;margin-left:calc(var(--w)/-2);opacity:0;transform-origin:50% 100%;animation:away 2.4s both;animation-delay:calc(.15s + var(--i)*60ms)}
+.deal .mine{opacity:1;z-index:1;animation-name:mine}
+@keyframes away{0%{opacity:0;transform:scale(.4)}8%{opacity:1;transform:scale(.4);animation-timing-function:cubic-bezier(.22,1,.36,1)}34%,56%{opacity:1;transform:rotate(var(--r)) translateY(-40%) scale(.4);animation-timing-function:ease-in}76%,to{opacity:0;transform:rotate(var(--r)) translateY(-110%) scale(.4)}}
+@keyframes mine{0%{opacity:0;transform:scale(.4)}8%{opacity:1;transform:scale(.4);animation-timing-function:cubic-bezier(.22,1,.36,1)}34%,56%{opacity:1;transform:rotate(var(--r)) translateY(-40%) scale(.4);animation-timing-function:cubic-bezier(.22,1,.36,1)}to{opacity:1;transform:none}}
+.role{border-radius:20px;padding:22px 18px;background:var(--stone);color:var(--dark);display:grid;gap:10px;text-align:center;border-top:14px solid var(--goodd);animation:turn .6s var(--ease)}
+.role.evil{border-color:#b92f1c}.role h2{font-size:38px}
+.role .k{background:#fff;border-radius:12px;padding:12px}.role .k strong{font-size:21px;display:block}
+@keyframes turn{from{transform:perspective(900px) rotateY(-90deg)}}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pick button{height:min(230px,34vh);font:400 32px/1.2 'Song Myung',serif;border-radius:20px;background:var(--stone);color:var(--dark);border:5px solid transparent}
+.pick [aria-pressed=true]{border-color:var(--evil)}.pick:has([aria-pressed=true]) [aria-pressed=false]{opacity:.6}
+.res{display:flex;justify-content:center;gap:8px}
+.res i{font:400 19px/68px 'Song Myung',serif;width:54px;text-align:center;border-radius:10px;background:var(--goodd);color:#fff}
+.res .f{background:#b92f1c}
+.result{text-align:center}
+.fresh .res i,.fresh .late{animation:pop .5s var(--ease) both;animation-delay:calc(.3s + var(--i)*.4s)}
+@keyframes pop{from{opacity:0;transform:scale(.5)}}
+.ghost{position:fixed;margin:0;pointer-events:none;z-index:2}
+#toast{position:fixed;left:16px;right:16px;top:16px;margin:auto;max-width:420px;background:#fff;color:#111;padding:14px 18px;border-radius:14px;text-align:center;font-weight:600;box-shadow:0 6px 24px #0008;z-index:3;transition:transform .45s var(--ease),opacity .3s}
+#toast:not(.on){transform:translateY(-90px);opacity:0;pointer-events:none}
+@media(max-height:430px){main{padding-block:8px}.links button{min-height:34px}.stack{gap:7px}h1,h2{font-size:23px}p{line-height:1.35}button,.quiet{min-height:40px;padding-block:4px}.main{min-height:44px}.tools .main{min-height:58px}.rooms button{padding:2px}.role{padding:8px 14px;gap:4px;border-top-width:8px}.role h2{font-size:28px}.role .k{padding:6px}.role .k strong{font-size:18px}.res i{line-height:50px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="toast" role="status"></div>
+<script src="engine.js"></script>
+<script>
+{
+const A = Avalon, R = A.ROLES, $ = (s) => document.querySelector(s);
+const esc = (x) => String(x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+
+// O: 서버가 보내 준 방. ui.tool: 지금 보고 있는 화면. 남이 투표를 시작해도 내 화면을 멋대로 옮기지 않는다.
+let demo = null, rooms = [], O = null, session = null, poll = null, lost = false;
+let setup = { count: 5, options: A.RECOMMENDED[5] };
+let ui = {}, lastKey = null, dir = 1;
+
+let tt; const toast = (m) => { $('#toast').textContent = m; $('#toast').className = 'on'; clearTimeout(tt); tt = setTimeout(() => { $('#toast').className = ''; }, 3000); };
+const btn = (a, text, cls = 'main', x = '', dis = false) => `<button class="${cls}" data-a="${a}" data-x="${esc(x ?? '')}" ${dis ? 'disabled' : ''}>${text}</button>`;
+const ask = (a, text, sure) => btn(ui.sure === a ? a : 'sure', ui.sure === a ? sure : text, 'quiet', a);
+const links = (...b) => `<div class="links">${b.join('')}</div>`;
+const homeLink = () => btn('home', '처음으로', 'quiet');
+
+/* ---------- 조각 ---------- */
+// 원탁. o.done: 냈다는 표시를 할 항목, o.team: 강조할 사람, o.tap: 번호를 누를 수 있는지
+function table(v, middle, o = {}) {
+  const n = v.count;
+  return `<div class="ring"><div class="table"><div class="top">${middle}</div>${Array.from({ length: n }, (_, i) => {
+    const p = v.players?.[i] || {}, t = (i / n) * 2 * Math.PI, on = !!p.id && !!o.team?.includes(p.id), vote = o.votes?.[p.id];
+    const inner = `<span class="t">${i + 1}${vote === undefined ? '' : `<span class="m ${vote ? 'y' : 'x'}" style="--i:${i}">${vote ? '찬성' : '반대'}</span>`}</span>${p.id && p.id === v.me ? '<span class="n">나</span>' : ''}`;
+    const cls = `seat ${on ? 'in' : ''} ${p[o.done] ? 'ok' : ''}`, pos = `style="left:${50 + 42.5 * Math.sin(t)}%;top:${50 - 42.5 * Math.cos(t)}%"`;
+    return o.tap && p.id ? `<button class="${cls}" ${pos} data-a="seat" data-x="${p.id}" aria-pressed="${on}" aria-label="${i + 1}번">${inner}</button>` : `<div class="${cls}" ${pos}>${inner}</div>`;
+  }).join('')}</div></div>`;
+}
+const num = (v, id) => v.players.findIndex((p) => p.id === id) + 1;
+const waiting = (v, list) => `<p class="dim">기다리는 중: ${list.map((p) => num(v, p.id) + '번').join(', ')}</p>`;
+const deckText = (deck) => { const c = {}; deck.forEach((r) => { c[r] = (c[r] || 0) + 1; }); return Object.keys(c).map((r) => R[r].name + (c[r] > 1 ? ` ${c[r]}` : '')).join(', '); };
+const rolePanel = (r) => `<div class="role ${R[r].side}"><p>${R[r].side === 'good' ? '선의 세력' : '악의 세력'}</p><h2>${R[r].name}</h2><p>${R[r].desc}</p></div>`;
+function deal(n) { // 인원수만큼 펼쳐진 카드 중 한 장이 나에게 온다
+  ui.mine ??= Math.floor(Math.random() * n);
+  return `<div class="deal">${Array.from({ length: n }, (_, i) => {
+    const st = `style="--r:${((i - (n - 1) / 2) * 100) / n}deg;--i:${i}"`;
+    return i === ui.mine ? `<button class="back mine" ${st} data-a="flip" aria-label="내 카드 뒤집기"></button>` : `<span class="back" ${st}></span>`;
+  }).join('')}</div>`;
+}
+function givePanel(quest, sent) {
+  const [yes, no] = quest ? ['성공', '실패'] : ['찬성', '반대'];
+  return `<h2>${quest ? '원정 카드를 내세요' : '찬성하나요, 반대하나요?'}</h2><p class="dim">${quest ? '선의 세력은 성공만 낼 수 있어요. 누가 냈는지는 공개되지 않아요.' : '모두 내면 한꺼번에 공개돼요.'}</p><div class="pick"><button data-a="pick" data-x="1" aria-pressed="${ui.pick === true}">${yes}</button><button data-a="pick" data-x="0" aria-pressed="${ui.pick === false}">${no}</button></div>${btn('give', sent ? '바꿔서 내기' : '내기', 'main', '', typeof ui.pick !== 'boolean')}${links(homeLink())}`;
+}
+
+/* ---------- 화면: [모양, 내용, 화면 구분용 이름] ---------- */
+function homeScreen() {
+  const v = O?.game, left = v ? v.count - v.players.length : 0, q = v?.quest;
+  const voted = v?.players.filter((p) => p.voted).length, drew = v?.players.filter((p) => p.drew).length;
+  const tool = (a, name, note = '', live = false) => btn('tool', `<b>${name}</b><span>${note}</span>`, `main ${live ? 'live' : ''}`, a);
+  const voteNote = !v ? '' : v.vote.result ? '결과 보기' : voted ? `진행 중 ${voted}/${v.count}` : '';
+  const questNote = !q ? '' : q.result ? '결과 보기' : q.team.includes(v.me) && q.mine === null ? '내 카드를 내세요' : '진행 중';
+  return ['two', `${table(v || { count: 5 }, v ? `<span>방 ${esc(O.code)}</span><b>나는 ${num(v, v.me)}번</b><span>${v.players.length}/${v.count}명</span>` : '<b>아발론 도우미</b>')}<div class="stack">${left ? `<p class="dim">${left}명 더 들어오면 투표와 원정을 할 수 있어요.</p>` : ''}<div class="tools">${tool('role', '직업 뽑기', !v || !drew ? '' : v.role ? '내 카드 보기' : `${drew}/${v.count}명 뽑음`)}${tool('vote', '투표하기', voteNote, v && !v.vote.result && voted > 0 && v.vote.mine === null)}${tool('quest', '원정 판정', questNote, q && !q.result && q.team.includes(v.me) && q.mine === null)}</div>${demo ? '<p class="dim">체험용이에요. 다른 사람은 자동으로 냅니다.</p>' : ''}${v ? links(btn('go', '방 설정', 'quiet', 'settings')) : ''}</div>`, 'home' + !!v];
+}
+function roomsScreen() {
+  const pages = Math.ceil(rooms.length / 6) || 1, at = (ui.more || 0) % pages;
+  const list = rooms.slice(at * 6, at * 6 + 6).map((r) => btn('join', `${esc(r.code)}<small>${+r.here}/${+r.count}명</small>`, '', r.code)).join('');
+  return ['solo', `<div class="stack"><h1>어느 방인가요?</h1>${list ? `<p class="dim">앉은 순서대로 들어오면 번호가 자리와 맞아요.</p><div class="rooms">${list}</div>` : '<p class="dim">아직 열린 방이 없어요. 한 명이 방을 만들면 여기에 떠요.</p>'}${pages > 1 ? links(btn('more', `다른 방 보기 (${at + 1}/${pages})`, 'quiet')) : ''}<div class="bottom stack">${btn('go', '새 방 만들기', 'main', 'create')}${links(homeLink())}</div></div>`, 'rooms'];
+}
+function createScreen() {
+  const { count: n, options } = setup, evil = A.EVIL_COUNT[n];
+  return ['two', `${table({ count: n }, `<b>${n}명</b><span>선 ${n - evil}, 악 ${evil}</span>`)}<div class="stack"><h2>몇 명이 하나요?</h2><div class="counts" role="group" aria-label="인원수">${[5, 6, 7, 8, 9, 10].map((c) => btn('count', c, '', c).replace('<button', `<button aria-pressed="${c === n}"`)).join('')}</div><div class="opts">${A.OPTIONAL.map((r) => `<button class="${R[r].side}" data-a="opt" data-x="${r}" aria-pressed="${options.includes(r)}">${R[r].name}<small>${R[r].side === 'good' ? '선' : '악'}</small></button>`).join('')}</div><p class="dim">${deckText(A.deckFor(n, options))}</p>${btn('create', '방 만들기')}${links(btn('back', '뒤로', 'quiet', 'rooms'))}</div>`, 'create'];
+}
+function roleScreen(v) {
+  if (ui.flip && v.role) return ['solo', `<div class="stack">${rolePanel(v.role)}${btn('home', '확인했어요, 가리기')}</div>`, 'roleopen'];
+  return ['solo', `<div class="stack"><h2>${v.role ? '내 직업 카드예요' : '직업을 뽑으세요'}</h2><p class="dim">혼자만 보이게 들고 카드를 누르세요.</p>${deal(v.count)}${links(homeLink())}</div>`, 'role'];
+}
+const notFull = (v) => ['two', `${table(v, `<b>${v.players.length}/${v.count}명</b>`)}<div class="stack"><h2>${v.count - v.players.length}명을 기다리고 있어요</h2><p class="dim">모두 들어오면 바로 시작할 수 있어요.</p>${links(homeLink())}</div>`, 'notfull'];
+function voteScreen(v) {
+  const t = v.vote, r = t.result, key = 'vote' + t.id;
+  if (r) return ['two', `${table(v, '<b>투표 결과</b>', { votes: r.votes })}<div class="stack"><h2 class="result">${r.ok ? '가결' : '부결'}, 찬성 ${r.yes} 반대 ${r.no}</h2>${btn('home', '처음으로')}${btn('newvote', '새 투표 하기', 'sub')}</div>`, key + 'r'];
+  if (v.players.length < v.count) return notFull(v);
+  if (t.mine === null || ui.edit) return ['solo', `<div class="stack">${givePanel(false, t.mine !== null)}</div>`, key + 'g'];
+  const wait = v.players.filter((p) => !p.voted);
+  return ['two', `${table(v, `<b>투표하는 중</b><span>${v.count - wait.length}/${v.count}명 냈어요</span>`, { done: 'voted' })}<div class="stack"><h2>냈어요</h2>${waiting(v, wait)}${links(btn('edit', '바꾸기', 'quiet'), ask('newvote', '투표 취소', '모두의 표가 지워져요. 정말요?'), homeLink())}</div>`, key + 'w'];
+}
+function questScreen(v) {
+  const q = v.quest, r = q?.result, key = 'quest' + q?.id;
+  if (q && !r) {
+    const mine = q.team.includes(v.me);
+    if (mine && (q.mine === null || ui.edit)) return ['solo', `<div class="stack">${givePanel(true, q.mine !== null)}</div>`, key + 'g'];
+    const wait = v.players.filter((p) => q.team.includes(p.id) && !p.carded);
+    return ['two', `${table(v, `<b>원정 중</b><span>${q.team.length - wait.length}/${q.team.length}명 냈어요</span>`, { team: q.team, done: 'carded' })}<div class="stack"><h2>${mine ? '냈어요' : '원정대가 카드를 내고 있어요'}</h2>${waiting(v, wait)}${links(mine ? btn('edit', '바꾸기', 'quiet') : '', ask('dropquest', '원정 취소', '모두의 카드가 지워져요. 정말요?'), homeLink())}</div>`, key + 'w'];
+  }
+  if (r && !ui.form) {
+    const n = r.yes + r.no;
+    return ['two', `${table(v, '<b>원정 결과</b>', { team: q.team })}<div class="stack"><div class="res">${Array.from({ length: n }, (_, i) => `<i class="${i >= r.yes ? 'f' : ''}" style="--i:${i}">${i >= r.yes ? '실패' : '성공'}</i>`).join('')}</div><h2 class="result late" style="--i:${n}">${r.ok ? '원정 성공' : '원정 실패'}${r.no ? `, 실패 ${r.no}장` : ''}</h2>${btn('home', '처음으로')}${btn('form', '새 원정 하기', 'sub')}</div>`, key + 'r'];
+  }
+  if (v.players.length < v.count) return notFull(v);
+  const team = ui.team || [];
+  return ['two', `${table(v, `<b>${team.length}명</b>`, { team, tap: true })}<div class="stack"><h2>원정 가는 사람을 누르세요</h2><p class="dim">원정대장 한 명만 하면 돼요.</p>${v.count >= 7 ? `<div class="opts" style="grid-template-columns:1fr"><button class="good" data-a="two" aria-pressed="${!!ui.two}">실패 2장부터 실패<small>7명 이상일 때 4번째 원정에만 켜세요</small></button></div>` : ''}${btn('quest', '원정 카드 받기', 'main', '', team.length < 2)}${links(homeLink())}</div>`, 'form'];
+}
+function settingsScreen(v) {
+  const host = O.host === v.me, i = num(v, ui.sel) - 1;
+  return ['two', `${table(v, `<span>방</span><b class="code">${esc(O.code)}</b><span>${v.players.length}/${v.count}명</span>`, { tap: host, team: [ui.sel] })}<div class="stack"><h2>방 설정</h2><p class="dim">${deckText(v.deck)}</p>${host ? `<p>${i >= 0 ? `${i + 1}번을 골랐어요.` : '자리를 바꾸려면 원탁에서 번호를 누르세요.'}</p><div class="opts" style="grid-template-columns:1fr 1fr">${btn('up', '한 자리 앞으로', '', ui.sel, i < 1)}${btn('kick', '내보내기', '', ui.sel, i < 0 || ui.sel === v.me)}</div>${ui.sure === 'reset' ? btn('reset', '모두의 직업과 투표를 지울까요?', 'sub') : btn('sure', '새 게임: 직업 다시 섞기', 'sub', 'reset')}` : '<p class="dim">직업을 다시 섞는 일은 방장이 할 수 있어요.</p>'}${btn('home', '완료')}${links(demo ? '' : btn('copy', '초대 링크 복사', 'quiet'), ask('leave', '방 나가기', '정말 나갈까요?'))}</div>`, 'settings'];
+}
+function screen() {
+  if (session && !O) return ['solo', `<div class="stack"><h1>${lost ? '연결이 끊겼어요' : '방에 연결하고 있어요'}</h1><div class="bottom">${links(btn('forget', '방 없이 시작하기', 'quiet'))}</div></div>`, 'wait' + lost];
+  if (!O) return ui.tool === 'create' ? createScreen() : ui.tool ? roomsScreen() : homeScreen();
+  const v = O.game, f = { role: roleScreen, vote: voteScreen, quest: questScreen, settings: settingsScreen }[ui.tool] || homeScreen;
+  const [cls, html, key] = f(v);
+  return [cls, (lost ? '<p class="warn" role="status">연결이 끊겨 다시 연결하고 있어요.</p>' : '') + html, key];
+}
+
+/* ---------- 화면 전환 ---------- */
+// 같은 화면이면 바뀐 속성과 글자만 고쳐서 색과 크기가 부드럽게 이어지게 한다.
+function patch(a, b) {
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) return a.replaceWith(b);
+  if (a.nodeType === 3) { if (a.data !== b.data) a.data = b.data; return; }
+  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+  for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+  kids(a, b);
+}
+function kids(a, b) {
+  const x = [...a.childNodes], y = [...b.childNodes];
+  y.forEach((n, i) => (x[i] ? patch(x[i], n) : a.append(n)));
+  x.slice(y.length).forEach((n) => n.remove());
+}
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+const EASE = 'cubic-bezier(.22,1,.36,1)';
+// 다른 화면이면 이전 내용은 옆으로 빠지고 새 내용이 차례로 들어온다. 원탁은 새 자리로 이어서 움직인다.
+function swap(app, cls, html) {
+  const box = (el) => el?.getBoundingClientRect(), oldT = box(app.querySelector('.table')), old = app.querySelector('.stack'), at = box(old);
+  document.querySelectorAll('.ghost').forEach((g) => g.remove());
+  app.className = cls + ' fresh'; app.innerHTML = html; app.scrollTop = 0;
+  if (calm.matches || !old) return;
+  if (dir) {
+    const g = old.cloneNode(true); g.classList.add('ghost'); g.inert = true;
+    g.querySelectorAll('[id]').forEach((e) => e.removeAttribute('id'));
+    Object.assign(g.style, { left: at.left + 'px', top: at.top + 'px', width: at.width + 'px', height: at.height + 'px' });
+    g.querySelectorAll('*').forEach((e) => { e.style.animation = 'none'; if (e.matches('.mine')) e.style.opacity = 1; });
+    document.body.append(g);
+    g.animate([{ opacity: 1 }, { opacity: 0, transform: `translateX(${-60 * dir}px)` }], { duration: 160, easing: 'ease-out', fill: 'both' }).onfinish = () => g.remove();
+    [...app.querySelector('.stack').children].forEach((e, i) => e.animate([{ opacity: 0, transform: `translateX(${72 * dir}px)` }, { opacity: 1, transform: 'none' }], { duration: 480, delay: 110 + i * 45, easing: EASE, fill: 'backwards' }));
+  }
+  const el = app.querySelector('.table'), now = box(el);
+  if (el && oldT) el.animate([{ transform: `translate(${oldT.left + oldT.width / 2 - now.left - now.width / 2}px,${oldT.top + oldT.height / 2 - now.top - now.height / 2}px) scale(${oldT.width / now.width})` }, { transform: 'none' }], { duration: 520, easing: EASE });
+  else el?.animate([{ opacity: 0, transform: 'scale(.86)' }, { opacity: 1, transform: 'none' }], { duration: 520, easing: EASE });
+}
+function render() {
+  const [cls, html, key] = screen(), app = $('#app');
+  if (key !== lastKey) { lastKey = key; ui.pick = ui.sure = null; const again = screen(); swap(app, cls, again[1]); }
+  else { const t = document.createElement('main'); t.innerHTML = html; kids(app, t); }
+  dir = 1;
+}
+
+/* ---------- 서버 ---------- */
+const link = () => `${location.origin}/#${O.code}`;
+async function call(path, data) {
+  if (demo) return demo(path, data);
+  let r; try { r = await fetch('/api/rooms' + path, data ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) } : { headers: { 'x-token': session?.token || '' } }); } catch { throw new Error('서버에 연결할 수 없어요.'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || '요청에 실패했어요.'), { gone: r.status === 404 || r.status === 410 });
+  return j;
+}
+function forget(msg) { clearTimeout(poll); session = null; O = null; lost = false; store.set('avalon-session', null); ui = {}; render(); if (msg) toast(msg); }
+function show(room) { if (O && room.ver < O.ver) return; O = room; lost = false; render(); } // 늦게 도착한 옛 상태는 버린다
+async function sync() { // 1.5초마다 바뀐 것이 있는지 묻는다. 화면이 꺼져 있으면 쉰다.
+  clearTimeout(poll);
+  const s = session;
+  if (document.hidden) return;
+  try {
+    if (s) {
+      const j = await call(`/${s.code}?ver=${O?.ver ?? 0}`);
+      if (session !== s) return;
+      if (!j.same) show(j); else if (lost) { lost = false; render(); }
+    } else if (ui.tool === 'rooms') { const j = await call(''); if (!session) { rooms = j.rooms; render(); } }
+  } catch (e) { if (session === s && s) { if (e.gone) return forget('방에서 나왔거나 방이 사라졌어요.'); if (!lost) { lost = true; render(); } } }
+  if (session === s) { clearTimeout(poll); poll = setTimeout(sync, 1500); }
+}
+async function enter(s) { // 방에 들어간 뒤에는 처음에 누른 도구로 이어 간다
+  session = s; if (!demo) store.set('avalon-session', s);
+  if (location.hash) history.replaceState(null, '', location.pathname);
+  ui = { tool: ui.want }; await sync();
+}
+async function send(type, data, id) {
+  try { const j = await call(`/${session.code}/act`, { token: session.token, type, data, id }); if (j.gone) forget('방에서 나왔어요.'); else show(j); return true; }
+  catch (e) { if (e.gone) forget(e.message); else { toast(e.message); sync(); } return false; }
+}
+// 초대 링크(#방번호)로 열었으면 바로 들어간다. 이미 들어와 있던 방이면 그 자리로 돌아간다.
+async function openRoom() {
+  const code = /^#\d{5}$/.test(location.hash) ? location.hash.slice(1) : '', old = store.get('avalon-session');
+  if (code && old?.code !== code) { try { await enter(await call(`/${code}/join`, {})); } catch (e) { history.replaceState(null, '', location.pathname); toast(e.message); } }
+  else if (old) await enter(old); else sync();
+}
+// 서버가 없는 곳에서 보는 체험 모드: 나머지 사람이 자동으로 낸다
+function makeDemo() {
+  let g, ver = 0; const me = 'p0', out = () => ({ ver: ++ver, code: '체험', host: me, game: A.view(g, me) });
+  const others = () => {
+    for (const p of g.players.slice(1)) {
+      if (!g.role[p]) A.act(g, p, 'draw');
+      if (me in g.vote.got && !g.vote.result) A.act(g, p, 'vote', Math.random() < 0.6, g.vote.id);
+      const q = g.quest; if (q && !q.result && q.team.includes(p) && !(p in q.got)) A.act(g, p, 'card', R[g.role[p]].side === 'good' || Math.random() < 0.5, q.id);
+    }
+    if (session) show(out());
+  };
+  return async (path, d) => {
+    if (path === '') return d ? (g = A.create(d.count, d.options), Array.from({ length: d.count }, (_, i) => A.join(g, 'p' + i)), { code: '체험' }) : { rooms: [] };
+    if (!path.endsWith('/act')) return g && !O ? out() : { same: true };
+    if (d.type === 'leave') return { gone: true };
+    const p = g.players, i = p.indexOf(d.data);
+    if (d.type === 'reset') A.reset(g); else if (d.type === 'up') [p[i - 1], p[i]] = [p[i], p[i - 1]];
+    else if (d.type === 'kick') throw new Error('체험용에서는 내보낼 수 없어요.'); else A.act(g, me, d.type, d.data, d.id);
+    setTimeout(others, 1400); return out();
+  };
+}
+
+/* ---------- 입력 ---------- */
+const go = (tool) => { ui = { tool, want: ui.want }; };
+const acts = {
+  home() { ui = {}; }, sure(x) { ui.sure = x; }, go(x) { go(x); }, back(x) { go(x); if (x === 'rooms') sync(); },
+  tool(x) { if (O) return go(x); ui = { tool: 'rooms', want: x }; sync(); },
+  more() { ui.more = (ui.more || 0) + 1; },
+  async join(x) { try { await enter(await call(`/${encodeURIComponent(x)}/join`, {})); } catch (e) { toast(e.message); sync(); } },
+  count(x) { setup = { count: +x, options: A.RECOMMENDED[x] }; store.set('avalon-setup', setup); },
+  opt(x) {
+    const o = setup.options, options = o.includes(x) ? o.filter((r) => r !== x) : [...o, x];
+    try { A.deckFor(setup.count, options); } catch (e) { return toast(e.message); }
+    setup = { ...setup, options }; store.set('avalon-setup', setup);
+  },
+  async create() { try { await enter(await call('', setup)); } catch (e) { toast(e.message); } },
+  async flip() { if (await send('draw')) ui.flip = true; },
+  pick(x) {
+    if (ui.tool === 'quest' && x === '0' && O.game.role && R[O.game.role].side === 'good') return toast('선의 세력은 성공만 낼 수 있어요.');
+    ui.pick = x === '1';
+  },
+  async give() { const q = ui.tool === 'quest', card = ui.pick; ui.edit = false; await send(q ? 'card' : 'vote', card, q ? O.game.quest?.id ?? 0 : O.game.vote.id); },
+  edit() { ui.edit = true; },
+  newvote() { ui.edit = false; return send('newvote', null, O.game.vote.id); },
+  form() { ui.form = true; ui.team = []; ui.two = false; },
+  seat(x) { if (ui.tool === 'settings') { ui.sel = x; return; } const t = ui.team || []; if (t.includes(x)) ui.team = t.filter((i) => i !== x); else if (t.length < 5) ui.team = [...t, x]; else toast('원정대는 5명까지예요.'); },
+  two() { ui.two = !ui.two; },
+  async quest() { const { team, two } = ui; if (await send('quest', { team, two }, O.game.quest?.id ?? 0)) { ui.form = false; ui.team = []; } },
+  dropquest() { ui.edit = false; return send('dropquest', null, O.game.quest?.id ?? 0); },
+  up(x) { return send('up', x); }, kick(x) { return send('kick', x); }, leave() { return send('leave'); }, forget() { forget(); },
+  async reset() { if (await send('reset')) { ui = {}; toast('새 게임이에요. 모두 직업을 다시 뽑으세요.'); } },
+  copy() { return navigator.clipboard ? navigator.clipboard.writeText(link()).then(() => toast('링크를 복사했어요.'), () => toast(link())) : toast(link()); },
+};
+let busy = false;
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-a]'); if (!b || busy) return;
+  const a = b.dataset.a;
+  busy = true; dir = ['back', 'home', 'leave', 'forget', 'reset', 'dropquest'].includes(a) ? -1 : 1;
+  try { if (a !== 'sure') ui.sure = null; await acts[a](b.dataset.x); } finally { busy = false; }
+  if (a === 'flip') dir = 0;
+  render();
+});
+addEventListener('hashchange', () => { if (!session && !demo) openRoom(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+
+const saved = store.get('avalon-setup');
+try { if (saved) { A.deckFor(saved.count, saved.options); setup = saved; } } catch {}
+render();
+const alone = () => { demo = makeDemo(); render(); };
+if (/^https?:$/.test(location.protocol)) fetch('/api/health').then((r) => r.json()).then((j) => (j.online === true ? openRoom() : alone())).catch(alone); else alone();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "name": "avalon-helper",
+  "version": "1.0.0",
+  "private": true,
+  "description": "오프라인 아발론 도우미: 직업 배정, 비밀 투표, 원정 카드",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.js", "test": "node --test" }
+}
