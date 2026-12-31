@@ -2,7 +2,7 @@
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
 const api = require('./lib/api.js');
 const PORT = process.env.PORT || 3000;
-const FILES = { '/': ['text/html', 'index.html'], '/engine.js': ['text/javascript', 'engine.js'] };
+const FILES = { '/': ['text/html', 'index.html'], '/engine.js': ['text/javascript', 'engine.js'], '/cards.js': ['text/javascript', 'cards.js'] };
 
 http.createServer((req, res) => {
   const p = req.url.split('?')[0];

@@ -52,11 +52,11 @@
     if (s.players.length >= s.count) fail('방이 가득 찼어요.');
     s.players.push(id);
   }
-  function leave(s, id) { // 뽑은 카드는 더미로 돌아가고, 끝나지 않은 투표와 원정은 비운다
+  function leave(s, id) { // 뽑은 카드는 더미로 돌아가고, 끝나지 않은 투표는 다시 받는다
     s.players = s.players.filter((p) => p !== id);
     delete s.role[id];
     if (!s.vote.result) newVote(s);
-    if (s.quest && !s.quest.result) s.quest = null;
+    if (s.quest) delete s.quest.got[id];
   }
   function reset(s) { s.role = {}; s.quest = null; newVote(s); } // 새 게임
 
@@ -76,37 +76,36 @@
       full(); same(vote.id); card();
       if (vote.result) fail('이미 끝난 투표예요.');
       vote.got[pid] = data;
-      if (Object.keys(vote.got).length === s.count) { const t = tally(vote.got); vote.result = { ...t, ok: t.yes > t.no }; }
+      if (Object.keys(vote.got).length === s.count) { const t = tally(vote.got); vote.result = { ...t, ok: t.yes > t.no }; vote.got = {}; } // 누가 무엇을 냈는지는 남기지 않는다
     } else if (type === 'newvote') { same(vote.id); newVote(s); }
     else if (type === 'quest') {
       full(); same(quest ? quest.id : 0);
       if (quest && !quest.result) fail('이미 원정이 진행 중이에요.');
-      const team = Array.isArray(data?.team) ? s.players.filter((p) => data.team.includes(p)) : [];
-      if (team.length < 2 || team.length > 5) fail('원정대는 2명부터 5명까지예요.');
-      s.quest = { id: ++s.last, team, two: data.two === true && s.count >= 7, got: {}, result: null };
+      const size = data?.size;
+      if (!Number.isInteger(size) || size < 2 || size > 5) fail('원정대는 2명부터 5명까지예요.');
+      s.quest = { id: ++s.last, size, two: data.two === true && s.count >= 7, got: {}, result: null };
     } else if (type === 'dropquest') { same(quest ? quest.id : 0); s.quest = null; }
     else if (type === 'card') {
       same(quest ? quest.id : 0); card();
       if (!quest || quest.result) fail('진행 중인 원정이 없어요.');
-      if (!quest.team.includes(pid)) fail('원정대원만 낼 수 있어요.');
       if (!data && s.role[pid] && ROLES[s.role[pid]].side === 'good') fail('선의 세력은 성공만 낼 수 있어요.');
       quest.got[pid] = data;
-      if (Object.keys(quest.got).length === quest.team.length) {
+      if (Object.keys(quest.got).length === quest.size) {
         const t = tally(quest.got);
         quest.result = { ...t, ok: t.no < (quest.two ? 2 : 1) };
-        quest.got = {}; // 누가 냈는지는 남기지 않는다
+        quest.got = {};
       }
     } else fail('알 수 없는 행동이에요.');
     return s;
   }
 
+  // 참가자를 가리키는 정보는 내보내지 않는다. 숫자와 내 것만 보인다.
   function view(s, pid) {
-    const { vote, quest } = s;
+    const { vote, quest } = s, n = (o) => Object.keys(o).length;
     return {
-      count: s.count, deck: s.deck, me: pid, role: s.role[pid] || null,
-      players: s.players.map((id) => ({ id, drew: id in s.role, voted: id in vote.got, carded: !!quest && id in quest.got })),
-      vote: { id: vote.id, mine: vote.got[pid] ?? null, result: vote.result && { ...vote.result, votes: vote.got } },
-      quest: quest && { id: quest.id, team: quest.team, two: quest.two, mine: quest.got[pid] ?? null, result: quest.result },
+      count: s.count, here: s.players.length, deck: s.deck, role: s.role[pid] || null, drew: n(s.role),
+      vote: { id: vote.id, mine: vote.got[pid] ?? null, in: n(vote.got), result: vote.result },
+      quest: quest && { id: quest.id, size: quest.size, two: quest.two, mine: quest.got[pid] ?? null, in: n(quest.got), result: quest.result },
     };
   }
 

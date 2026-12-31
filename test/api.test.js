@@ -35,6 +35,6 @@ for (const kind of ['memory', 'redis']) test(`${kind}: 10명이 동시에 확인
   await Promise.all(ps.map((p, i) => act(p, 'vote', i < 6, v.game.vote.id)));
   assert.equal((await see(h)).game.vote.result.yes, 6);
   await assert.rejects(act(ps[2], 'reset'), /방장만/);
-  await act(ps[1], 'leave'); assert.equal((await see(h)).game.players.length, 9);
+  await act(ps[1], 'leave'); assert.equal((await see(h)).game.here, 9);
   await assert.rejects(call(at, { headers: { 'x-token': 'bad' } }), /나왔어요/);
 });
