@@ -1,5 +1,6 @@
 {
   "framework": null,
+  "regions": ["hnd1"],
   "buildCommand": "",
   "outputDirectory": "public",
   "rewrites": [{ "source": "/api/:p*", "destination": "/api?p=:p*" }]
